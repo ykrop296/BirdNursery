@@ -7,6 +7,9 @@ import kotlinx.serialization.Serializable
 data object Main : NavKey
 
 @Serializable
+data object Nesting : NavKey
+
+@Serializable
 data object AddBird : NavKey
 
 @Serializable

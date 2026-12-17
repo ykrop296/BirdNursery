@@ -22,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,13 +31,17 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.birdnursery.theme.*
 import com.example.birdnursery.data.model.Bird
 import com.example.birdnursery.data.model.GouldianGenetics
-import com.example.birdnursery.ui.components.GouldianAssetImage
+import com.example.birdnursery.ui.components.BirdPhotoImage
 import com.example.birdnursery.ui.components.GouldianBirdImage
-import com.example.birdnursery.ui.components.GouldianImageCatalog
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
+import com.example.birdnursery.ui.components.OffspringForecast
+import com.example.birdnursery.ui.components.ParentPickerDialog
+import com.example.birdnursery.ui.components.ParentSelectorButton
+import com.example.birdnursery.ui.components.ringColorOptions
+
+private val MONTH_OPTIONS = listOf(
+    "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+    "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,9 +54,7 @@ fun AddBirdScreen(
     val uiState by viewModel.uiState.collectAsState()
     var showParentPicker by remember { mutableStateOf<String?>(null) }
     var showChildrenPicker by remember { mutableStateOf(false) }
-    var showDatePicker by remember { mutableStateOf(false) }
 
-    // Initialize or reset on entry
     LaunchedEffect(birdId) {
         viewModel.initOrReset(birdId)
     }
@@ -61,7 +62,7 @@ fun AddBirdScreen(
     val photoLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
-        uri?.let { viewModel.updatePhotoUri(it.toString()) }
+        uri?.let { viewModel.updatePhotoFromUri(it) }
     }
 
     Scaffold(
@@ -176,28 +177,27 @@ fun AddBirdScreen(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     if (uiState.photoUri != null) {
-                        Box(
-                            modifier = Modifier
-                                .size(120.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(BeigeDark.copy(alpha = 0.3f))
-                                .border(2.dp, BrownGold, RoundedCornerShape(12.dp))
-                                .clickable { photoLauncher.launch("image/*") },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("📸", fontSize = 32.sp)
-                                Text("Фото выбрано", fontSize = 12.sp, color = BrownDark, fontWeight = FontWeight.Medium)
-                                Text("Нажмите для замены", fontSize = 10.sp, color = BrownMedium)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                modifier = Modifier
+                                    .size(140.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .border(2.dp, BrownGold, RoundedCornerShape(12.dp))
+                                    .clickable { photoLauncher.launch("image/*") }
+                            ) {
+                                BirdPhotoImage(
+                                    photoUri = uiState.photoUri,
+                                    contentDescription = "Фото птицы",
+                                    modifier = Modifier.fillMaxSize()
+                                )
                             }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text("Нажмите на фото для замены", fontSize = 11.sp, color = BrownMedium)
                         }
                     } else {
                         OutlinedButton(
                             onClick = { photoLauncher.launch("image/*") },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = BrownGold),
-                            border = ButtonDefaults.outlinedButtonBorder(enabled = true).copy(
-                                brush = androidx.compose.ui.graphics.SolidColor(BrownGold)
-                            )
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = BrownGold)
                         ) {
                             Icon(Icons.Default.PhotoCamera, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
@@ -220,7 +220,6 @@ fun AddBirdScreen(
                 ) {
                     Text("📋 Основные данные", fontWeight = FontWeight.Bold, color = BrownDark, fontSize = 17.sp)
 
-                    // Name
                     OutlinedTextField(
                         value = uiState.name,
                         onValueChange = { viewModel.updateName(it) },
@@ -230,7 +229,6 @@ fun AddBirdScreen(
                         colors = formTextFieldColors()
                     )
 
-                    // Species
                     OutlinedTextField(
                         value = uiState.species,
                         onValueChange = { viewModel.updateSpecies(it) },
@@ -240,7 +238,6 @@ fun AddBirdScreen(
                         colors = formTextFieldColors()
                     )
 
-                    // Sex selection
                     Text("Пол:", color = BrownDark, fontWeight = FontWeight.Medium, fontSize = 14.sp)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -261,28 +258,72 @@ fun AddBirdScreen(
                         }
                     }
 
-                    // Weight
+                    // Ring number
                     OutlinedTextField(
-                        value = uiState.weight,
-                        onValueChange = { viewModel.updateWeight(it) },
-                        label = { Text("Вес (в граммах)") },
-                        modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        colors = formTextFieldColors()
-                    )
-
-                    // Birth date
-                    OutlinedTextField(
-                        value = uiState.birthDate,
-                        onValueChange = { viewModel.updateBirthDate(it) },
-                        label = { Text("Дата рождения (ДД.ММ.ГГГГ)") },
+                        value = uiState.ringNumber,
+                        onValueChange = { viewModel.updateRingNumber(it) },
+                        label = { Text("Номер кольца") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         colors = formTextFieldColors()
                     )
 
-                    // Arrival date
+                    // Ring color
+                    Text("Цвет кольца:", color = BrownDark, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ringColorOptions.forEach { (name, color) ->
+                            val selected = uiState.ringColor == name
+                            FilterChip(
+                                selected = selected,
+                                onClick = { viewModel.updateRingColor(name) },
+                                label = { Text(name) },
+                                leadingIcon = {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(14.dp)
+                                            .clip(RoundedCornerShape(7.dp))
+                                            .background(color)
+                                            .border(1.dp, BrownDark.copy(alpha = 0.4f), RoundedCornerShape(7.dp))
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = BrownGold,
+                                    selectedLabelColor = Color.White,
+                                    containerColor = BeigeLight,
+                                    labelColor = BrownDark
+                                )
+                            )
+                        }
+                    }
+
+                    // Birth date: month + year only
+                    Text("Дата рождения (месяц и год):", color = BrownDark, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        MonthDropdown(
+                            selectedMonth = uiState.birthMonth,
+                            onSelect = { viewModel.updateBirthMonth(it) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = uiState.birthYear,
+                            onValueChange = { viewModel.updateBirthYear(it) },
+                            label = { Text("Год") },
+                            modifier = Modifier.width(110.dp),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            colors = formTextFieldColors()
+                        )
+                    }
+
                     OutlinedTextField(
                         value = uiState.arrivalDate,
                         onValueChange = { viewModel.updateArrivalDate(it) },
@@ -292,78 +333,6 @@ fun AddBirdScreen(
                         colors = formTextFieldColors()
                     )
 
-                    // Feeding interval
-                    Text(
-                        "Интервал кормления: каждые ${uiState.feedingIntervalHours} ч",
-                        color = BrownDark,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 14.sp
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(2, 4, 6, 8, 12, 24).forEach { hours ->
-                            FilterChip(
-                                selected = uiState.feedingIntervalHours == hours,
-                                onClick = { viewModel.updateFeedingInterval(hours) },
-                                label = { Text("${hours}ч") },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = BrownGold,
-                                    selectedLabelColor = Color.White,
-                                    containerColor = BeigeLight,
-                                    labelColor = BrownDark
-                                )
-                            )
-                        }
-                    }
-
-                    // Cage selection
-                    Text("Клетка / Папка:", color = BrownDark, fontWeight = FontWeight.Medium, fontSize = 14.sp)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FilterChip(
-                            selected = uiState.cageId == null,
-                            onClick = { viewModel.updateCageId(null) },
-                            label = { Text("Без клетки") },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = BrownGold,
-                                selectedLabelColor = Color.White,
-                                containerColor = BeigeLight,
-                                labelColor = BrownDark
-                            )
-                        )
-                        uiState.cages.forEach { cage ->
-                            FilterChip(
-                                selected = uiState.cageId == cage.id,
-                                onClick = { viewModel.updateCageId(cage.id) },
-                                label = { Text("🏠 ${cage.name}") },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = BrownGold,
-                                    selectedLabelColor = Color.White,
-                                    containerColor = BeigeLight,
-                                    labelColor = BrownDark
-                                )
-                            )
-                        }
-                    }
-
-                    // Diseases
-                    OutlinedTextField(
-                        value = uiState.diseases,
-                        onValueChange = { viewModel.updateDiseases(it) },
-                        label = { Text("Перенесённые болезни / Особенности") },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = formTextFieldColors()
-                    )
-
-                    // Notes
                     OutlinedTextField(
                         value = uiState.notes,
                         onValueChange = { viewModel.updateNotes(it) },
@@ -391,14 +360,16 @@ fun AddBirdScreen(
                         color = BrownMedium,
                         fontSize = 13.sp
                     )
-                    ParentSelector(
+                    ParentSelectorButton(
                         label = "Мать",
-                        selectedName = uiState.birds.find { it.id == uiState.motherId }?.name,
+                        displayValue = uiState.birds.find { it.id == uiState.motherId }?.name
+                            ?: uiState.motherManual.ifBlank { "не указана" },
                         onClick = { showParentPicker = "mother" }
                     )
-                    ParentSelector(
+                    ParentSelectorButton(
                         label = "Отец",
-                        selectedName = uiState.birds.find { it.id == uiState.fatherId }?.name,
+                        displayValue = uiState.birds.find { it.id == uiState.fatherId }?.name
+                            ?: uiState.fatherManual.ifBlank { "не указан" },
                         onClick = { showParentPicker = "father" }
                     )
 
@@ -431,56 +402,10 @@ fun AddBirdScreen(
                 }
             }
 
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = BeigeMedium)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Яйцо в гнезде", fontWeight = FontWeight.Bold, color = BrownDark, fontSize = 17.sp)
-                            Text(
-                                "В выбранную дату яйцо вылупится в птенца",
-                                color = BrownMedium,
-                                fontSize = 13.sp
-                            )
-                        }
-                        Switch(
-                            checked = uiState.expectedHatchDate != null,
-                            onCheckedChange = { enabled ->
-                                if (enabled) showDatePicker = true else viewModel.updateExpectedHatchDate(null)
-                            },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = BrownGold
-                            )
-                        )
-                    }
-                    if (uiState.expectedHatchDate != null) {
-                        OutlinedButton(
-                            onClick = { showDatePicker = true },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = BrownGold)
-                        ) {
-                            Text("Вылупление: ${formatHatchDate(uiState.expectedHatchDate!!)}")
-                        }
-                    }
-                }
-            }
-
             uiState.errorMessage?.let { error ->
                 Text(error, color = FeedingHungry, fontSize = 14.sp)
             }
 
-            // Save button
             Button(
                 onClick = { viewModel.saveBird { onNavigateBack() } },
                 modifier = Modifier
@@ -509,18 +434,30 @@ fun AddBirdScreen(
         }
     }
 
-    // Parent picker dialog
     showParentPicker?.let { role ->
-        val selectedId = if (role == "mother") uiState.motherId else uiState.fatherId
-        val otherParentId = if (role == "mother") uiState.fatherId else uiState.motherId
-        BirdPickerDialog(
-            title = if (role == "mother") "Выберите мать" else "Выберите отца",
+        val isMother = role == "mother"
+        val selectedId = if (isMother) uiState.motherId else uiState.fatherId
+        val manualText = if (isMother) uiState.motherManual else uiState.fatherManual
+        val otherParentId = if (isMother) uiState.fatherId else uiState.motherId
+        ParentPickerDialog(
+            title = if (isMother) "Выберите мать" else "Выберите отца",
             birds = uiState.birds.filter {
                 it.id != uiState.editBirdId && it.id != otherParentId && it.id !in uiState.childIds
             },
             selectedId = selectedId,
-            onSelect = { id ->
-                if (role == "mother") viewModel.updateMotherId(id) else viewModel.updateFatherId(id)
+            manualText = manualText,
+            onSelectBird = { id ->
+                if (isMother) {
+                    viewModel.updateMotherId(id)
+                    if (id == null) viewModel.updateMotherManual("")
+                } else {
+                    viewModel.updateFatherId(id)
+                    if (id == null) viewModel.updateFatherManual("")
+                }
+                showParentPicker = null
+            },
+            onSaveManual = { text ->
+                if (isMother) viewModel.updateMotherManual(text) else viewModel.updateFatherManual(text)
                 showParentPicker = null
             },
             onDismiss = { showParentPicker = null }
@@ -537,98 +474,49 @@ fun AddBirdScreen(
             onDismiss = { showChildrenPicker = false }
         )
     }
-
-    if (showDatePicker) {
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = uiState.expectedHatchDate
-        )
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.updateExpectedHatchDate(
-                        datePickerState.selectedDateMillis ?: uiState.expectedHatchDate
-                    )
-                    showDatePicker = false
-                }) {
-                    Text("Выбрать", color = BrownGold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
-                    Text("Отмена", color = BrownMedium)
-                }
-            }
-        ) {
-            DatePicker(state = datePickerState, showModeToggle = false)
-        }
-    }
 }
 
 @Composable
-private fun ParentSelector(label: String, selectedName: String?, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = BrownGold)
-    ) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Text("$label: ", fontWeight = FontWeight.Medium)
-            Text(selectedName ?: if (label == "Отец") "не указан" else "не указана", color = BrownMedium)
-        }
-    }
-}
-
-@Composable
-private fun BirdPickerDialog(
-    title: String,
-    birds: List<Bird>,
-    selectedId: Long?,
-    onSelect: (Long?) -> Unit,
-    onDismiss: () -> Unit
+private fun MonthDropdown(
+    selectedMonth: Int?,
+    onSelect: (Int?) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = BeigeLight,
-        title = { Text(title, color = BrownDark) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 360.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelect(null) },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RadioButton(selected = selectedId == null, onClick = { onSelect(null) })
-                    Text("Не указана", color = BrownDark)
-                }
-                birds.forEach { bird ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(bird.id) },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(selected = selectedId == bird.id, onClick = { onSelect(bird.id) })
-                        Column {
-                            Text(bird.name, color = BrownDark)
-                            if (bird.species.isNotBlank()) {
-                                Text(bird.species, color = BrownMedium, fontSize = 12.sp)
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Закрыть", color = BrownGold) }
+    var expanded by remember { mutableStateOf(false) }
+    val label = selectedMonth?.takeIf { it in 1..12 }?.let { MONTH_OPTIONS[it - 1] } ?: "Месяц"
+    Box(modifier = modifier) {
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = BrownDark),
+            shape = RoundedCornerShape(4.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+        ) {
+            Text(
+                label,
+                color = if (selectedMonth != null) BrownDark else BrownMedium,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = BrownGold)
         }
-    )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            containerColor = BeigeLight
+        ) {
+            MONTH_OPTIONS.forEachIndexed { index, name ->
+                DropdownMenuItem(
+                    text = { Text(name, color = BrownDark) },
+                    onClick = {
+                        onSelect(index + 1)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -678,12 +566,6 @@ private fun ChildrenPickerDialog(
     )
 }
 
-private fun formatHatchDate(value: Long): String {
-    return SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).apply {
-        timeZone = TimeZone.getTimeZone("UTC")
-    }.format(Date(value))
-}
-
 @Composable
 private fun GenotypeDropdown(
     label: String,
@@ -728,69 +610,6 @@ private fun GenotypeDropdown(
                         onSelect(option.code)
                         expanded = false
                     }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun OffspringForecast(mother: Bird, father: Bird) {
-    val context = LocalContext.current
-    val available = remember { GouldianImageCatalog.availableFiles(context.applicationContext) }
-    val predictions = remember(mother, father) {
-        GouldianGenetics.predictOffspring(
-            fatherHead = father.headGenotype,
-            fatherBreast = father.breastGenotype,
-            fatherBody = father.bodyGenotype,
-            motherHead = mother.headGenotype,
-            motherBreast = mother.breastGenotype,
-            motherBody = mother.bodyGenotype
-        )
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            "🧬 Возможные окрасы птенцов",
-            fontWeight = FontWeight.Bold,
-            color = BrownDark,
-            fontSize = 15.sp
-        )
-        listOf(
-            GouldianGenetics.Sex.MALE to "Самцы",
-            GouldianGenetics.Sex.FEMALE to "Самки"
-        ).forEach { (sex, title) ->
-            val rows = predictions.filter { it.sex == sex }
-            Text(title, color = BrownMedium, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            rows.take(10).forEach { prediction ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    GouldianAssetImage(
-                        file = GouldianGenetics.imageFile(
-                            prediction.head, prediction.breast, prediction.body,
-                            prediction.sex, available
-                        ),
-                        contentDescription = prediction.label,
-                        modifier = Modifier.size(40.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        prediction.label,
-                        modifier = Modifier.weight(1f),
-                        color = BrownDark,
-                        fontSize = 13.sp
-                    )
-                    Text(
-                        GouldianGenetics.formatPercent(prediction.probability),
-                        color = BrownMedium,
-                        fontSize = 13.sp
-                    )
-                }
-            }
-            if (rows.size > 10) {
-                Text(
-                    "и ещё ${rows.size - 10} вариантов",
-                    color = BrownMedium,
-                    fontSize = 12.sp
                 )
             }
         }

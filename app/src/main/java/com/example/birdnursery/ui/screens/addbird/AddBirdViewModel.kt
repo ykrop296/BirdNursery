@@ -1,13 +1,16 @@
 package com.example.birdnursery.ui.screens.addbird
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.birdnursery.BirdNurseryApp
 import com.example.birdnursery.data.model.Bird
-import com.example.birdnursery.data.model.Cage
 import com.example.birdnursery.data.model.GouldianGenetics
+import com.example.birdnursery.data.model.formatBirthDateStorage
+import com.example.birdnursery.data.model.parseBirthMonthYear
 import com.example.birdnursery.data.repository.BirdRepository
+import com.example.birdnursery.ui.components.BirdPhotoStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,28 +21,34 @@ data class AddBirdUiState(
     val name: String = "",
     val species: String = "",
     val birthDate: String = "",
+    val birthMonth: Int? = null,
+    val birthYear: String = "",
     val arrivalDate: String = "",
-    val weight: String = "",
     val sex: String = "",
-    val diseases: String = "",
     val notes: String = "",
-    val feedingIntervalHours: Int = 4,
-    val cageId: Long? = null,
     val photoUri: String? = null,
+    val ringNumber: String = "",
+    val ringColor: String = "",
     val motherId: Long? = null,
     val fatherId: Long? = null,
+    val motherManual: String = "",
+    val fatherManual: String = "",
     val childIds: Set<Long> = emptySet(),
     val previousChildIds: Set<Long> = emptySet(),
-    val expectedHatchDate: Long? = null,
     val headGenotype: String = Bird().headGenotype,
     val breastGenotype: String = Bird().breastGenotype,
     val bodyGenotype: String = Bird().bodyGenotype,
-    val cages: List<Cage> = emptyList(),
     val birds: List<Bird> = emptyList(),
     val isEditing: Boolean = false,
     val editBirdId: Long = 0,
     val isSaving: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    // Скрытые поля старой схемы — сохраняем при редактировании, чтобы не терять данные.
+    val weight: String = "",
+    val diseases: String = "",
+    val feedingIntervalHours: Int = 4,
+    val cageId: Long? = null,
+    val expectedHatchDate: Long? = null
 )
 
 class AddBirdViewModel(application: Application) : AndroidViewModel(application) {
@@ -50,11 +59,6 @@ class AddBirdViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         viewModelScope.launch {
-            repository.getAllCages().collect { cages ->
-                _uiState.update { it.copy(cages = cages) }
-            }
-        }
-        viewModelScope.launch {
             repository.getAllBirds().collect { birds ->
                 _uiState.update { it.copy(birds = birds) }
             }
@@ -62,50 +66,69 @@ class AddBirdViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun initOrReset(birdId: Long?) {
-        val currentCages = _uiState.value.cages
         val currentBirds = _uiState.value.birds
         if (birdId != null && birdId > 0) {
             viewModelScope.launch {
                 val bird = repository.getBirdById(birdId) ?: return@launch
                 val children = repository.getChildrenOf(birdId).map { it.id }.toSet()
+                val (month, year) = parseBirthMonthYear(bird.birthDate)
                 _uiState.update {
                     it.copy(
                         name = bird.name,
                         species = bird.species,
                         birthDate = bird.birthDate,
+                        birthMonth = month,
+                        birthYear = year,
                         arrivalDate = bird.arrivalDate,
-                        weight = bird.weight,
                         sex = bird.sex,
-                        diseases = bird.diseases,
                         notes = bird.notes,
-                        feedingIntervalHours = bird.feedingIntervalHours,
-                        cageId = bird.cageId,
                         photoUri = bird.photoUri,
+                        ringNumber = bird.ringNumber,
+                        ringColor = bird.ringColor,
                         motherId = bird.motherId,
                         fatherId = bird.fatherId,
+                        motherManual = bird.motherManual,
+                        fatherManual = bird.fatherManual,
                         childIds = children,
                         previousChildIds = children,
-                        expectedHatchDate = bird.expectedHatchDate,
                         headGenotype = bird.headGenotype,
                         breastGenotype = bird.breastGenotype,
                         bodyGenotype = bird.bodyGenotype,
                         isEditing = true,
                         editBirdId = bird.id,
                         isSaving = false,
-                        errorMessage = null
+                        errorMessage = null,
+                        weight = bird.weight,
+                        diseases = bird.diseases,
+                        feedingIntervalHours = bird.feedingIntervalHours,
+                        cageId = bird.cageId,
+                        expectedHatchDate = bird.expectedHatchDate
                     )
                 }
             }
         } else {
-            _uiState.value = AddBirdUiState(cages = currentCages, birds = currentBirds)
+            _uiState.value = AddBirdUiState(birds = currentBirds)
         }
     }
 
     fun updateName(value: String) = _uiState.update { it.copy(name = value, errorMessage = null) }
     fun updateSpecies(value: String) = _uiState.update { it.copy(species = value) }
-    fun updateBirthDate(value: String) = _uiState.update { it.copy(birthDate = value) }
     fun updateArrivalDate(value: String) = _uiState.update { it.copy(arrivalDate = value) }
-    fun updateWeight(value: String) = _uiState.update { it.copy(weight = value) }
+    fun updateNotes(value: String) = _uiState.update { it.copy(notes = value) }
+    fun updateRingNumber(value: String) = _uiState.update { it.copy(ringNumber = value) }
+    fun updateRingColor(value: String) = _uiState.update {
+        it.copy(ringColor = if (it.ringColor == value) "" else value)
+    }
+
+    fun updateBirthMonth(month: Int?) = _uiState.update {
+        it.copy(birthMonth = month, birthDate = formatBirthDateStorage(month, it.birthYear))
+    }
+
+    fun updateBirthYear(year: String) = _uiState.update {
+        val filtered = year.filter { ch -> ch.isDigit() }.take(4)
+        it.copy(birthYear = filtered, birthDate = formatBirthDateStorage(it.birthMonth, filtered))
+    }
+
     fun updateSex(value: String) = _uiState.update {
         val toFemale = GouldianGenetics.sexOf(value) == GouldianGenetics.Sex.FEMALE
         val fromFemale = GouldianGenetics.sexOf(it.sex) == GouldianGenetics.Sex.FEMALE
@@ -120,14 +143,31 @@ class AddBirdViewModel(application: Application) : AndroidViewModel(application)
             )
         }
     }
-    fun updateDiseases(value: String) = _uiState.update { it.copy(diseases = value) }
-    fun updateNotes(value: String) = _uiState.update { it.copy(notes = value) }
-    fun updateFeedingInterval(value: Int) = _uiState.update { it.copy(feedingIntervalHours = value) }
-    fun updateCageId(value: Long?) = _uiState.update { it.copy(cageId = value) }
-    fun updatePhotoUri(value: String?) = _uiState.update { it.copy(photoUri = value) }
-    fun updateMotherId(value: Long?) = _uiState.update { it.copy(motherId = value) }
-    fun updateFatherId(value: Long?) = _uiState.update { it.copy(fatherId = value) }
-    fun updateExpectedHatchDate(value: Long?) = _uiState.update { it.copy(expectedHatchDate = value) }
+
+    fun updateMotherId(value: Long?) = _uiState.update {
+        it.copy(motherId = value, motherManual = if (value != null) "" else it.motherManual)
+    }
+
+    fun updateFatherId(value: Long?) = _uiState.update {
+        it.copy(fatherId = value, fatherManual = if (value != null) "" else it.fatherManual)
+    }
+
+    fun updateMotherManual(value: String) = _uiState.update {
+        it.copy(motherManual = value, motherId = if (value.isNotBlank()) null else it.motherId)
+    }
+
+    fun updateFatherManual(value: String) = _uiState.update {
+        it.copy(fatherManual = value, fatherId = if (value.isNotBlank()) null else it.fatherId)
+    }
+
+    fun updatePhotoFromUri(uri: Uri) {
+        viewModelScope.launch {
+            val saved = BirdPhotoStore.saveFromUri(getApplication(), uri)
+            if (saved != null) {
+                _uiState.update { it.copy(photoUri = saved) }
+            }
+        }
+    }
 
     fun toggleChild(birdId: Long) {
         _uiState.update { state ->
@@ -145,8 +185,8 @@ class AddBirdViewModel(application: Application) : AndroidViewModel(application)
     fun saveBird(onSuccess: () -> Unit) {
         val state = _uiState.value
         if (state.isSaving || state.name.isBlank()) return
-        if (state.childIds.isNotEmpty() && state.sex !in listOf("Самец", "Самка")) {
-            _uiState.update { it.copy(errorMessage = "Чтобы добавить детей, укажите пол этой птицы") }
+        if (state.childIds.isNotEmpty() && state.sex !in listOf("Самка", "Самец")) {
+            _uiState.update { it.copy(errorMessage = "Чтобы сохранить связь с детьми, укажите пол птицы (Самец или Самка)") }
             return
         }
         _uiState.update { it.copy(isSaving = true, errorMessage = null) }
@@ -156,7 +196,7 @@ class AddBirdViewModel(application: Application) : AndroidViewModel(application)
                 id = if (state.isEditing) state.editBirdId else 0,
                 name = state.name.trim(),
                 species = state.species.trim(),
-                birthDate = state.birthDate.trim(),
+                birthDate = formatBirthDateStorage(state.birthMonth, state.birthYear),
                 arrivalDate = state.arrivalDate.trim(),
                 weight = state.weight.trim(),
                 sex = state.sex,
@@ -170,7 +210,11 @@ class AddBirdViewModel(application: Application) : AndroidViewModel(application)
                 expectedHatchDate = state.expectedHatchDate,
                 headGenotype = state.headGenotype,
                 breastGenotype = state.breastGenotype,
-                bodyGenotype = state.bodyGenotype
+                bodyGenotype = state.bodyGenotype,
+                ringNumber = state.ringNumber.trim(),
+                ringColor = state.ringColor,
+                motherManual = if (state.motherId == null) state.motherManual.trim() else "",
+                fatherManual = if (state.fatherId == null) state.fatherManual.trim() else ""
             )
             repository.saveWithChildren(
                 bird = bird,

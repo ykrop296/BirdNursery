@@ -5,7 +5,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.birdnursery.BirdNurseryApp
 import com.example.birdnursery.data.model.Bird
-import com.example.birdnursery.data.model.FeedingRecord
 import com.example.birdnursery.data.repository.BirdRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,9 +16,7 @@ data class BirdDetailUiState(
     val bird: Bird? = null,
     val mother: Bird? = null,
     val father: Bird? = null,
-    val children: List<Bird> = emptyList(),
-    val feedingHistory: List<FeedingRecord> = emptyList(),
-    val lastFeeding: FeedingRecord? = null
+    val children: List<Bird> = emptyList()
 )
 
 class BirdDetailViewModel(application: Application) : AndroidViewModel(application) {
@@ -43,22 +40,6 @@ class BirdDetailViewModel(application: Application) : AndroidViewModel(applicati
                     )
                 }
             }
-        }
-        viewModelScope.launch {
-            repository.getFeedingHistory(birdId).collect { history ->
-                _uiState.update { it.copy(feedingHistory = history) }
-            }
-        }
-        viewModelScope.launch {
-            repository.getLastFeeding(birdId).collect { record ->
-                _uiState.update { it.copy(lastFeeding = record) }
-            }
-        }
-    }
-
-    fun feedBird(birdId: Long) {
-        viewModelScope.launch {
-            repository.recordFeeding(birdId)
         }
     }
 

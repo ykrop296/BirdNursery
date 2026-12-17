@@ -94,12 +94,33 @@ fun GouldianBirdImage(
     modifier: Modifier = Modifier,
     contentDescription: String? = bird.name
 ) {
-    GouldianBirdImage(
-        headGenotype = bird.headGenotype,
-        breastGenotype = bird.breastGenotype,
-        bodyGenotype = bird.bodyGenotype,
-        sexLabel = bird.sex,
-        modifier = modifier,
-        contentDescription = contentDescription
-    )
+    val context = LocalContext.current
+    val photoUri = bird.photoUri
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, photoUri) {
+        value = if (photoUri.isNullOrBlank()) {
+            null
+        } else {
+            withContext(Dispatchers.IO) {
+                BirdPhotoStore.load(context.applicationContext, photoUri)
+            }
+        }
+    }
+    val bmp = bitmap
+    if (bmp != null) {
+        Image(
+            bitmap = bmp,
+            contentDescription = contentDescription,
+            modifier = modifier,
+            contentScale = ContentScale.Crop
+        )
+    } else {
+        GouldianBirdImage(
+            headGenotype = bird.headGenotype,
+            breastGenotype = bird.breastGenotype,
+            bodyGenotype = bird.bodyGenotype,
+            sexLabel = bird.sex,
+            modifier = modifier,
+            contentDescription = contentDescription
+        )
+    }
 }

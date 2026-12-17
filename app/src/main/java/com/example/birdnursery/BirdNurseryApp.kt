@@ -10,7 +10,8 @@ class BirdNurseryApp : Application() {
         BirdRepository(
             database.birdDao(),
             database.cageDao(),
-            database.feedingDao()
+            database.feedingDao(),
+            database.nestingDao()
         )
     }
 }

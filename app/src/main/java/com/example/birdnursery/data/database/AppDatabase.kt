@@ -9,16 +9,18 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.birdnursery.data.model.Bird
 import com.example.birdnursery.data.model.Cage
 import com.example.birdnursery.data.model.FeedingRecord
+import com.example.birdnursery.data.model.NestingRecord
 
 @Database(
-    entities = [Bird::class, Cage::class, FeedingRecord::class],
-    version = 4,
+    entities = [Bird::class, Cage::class, FeedingRecord::class, NestingRecord::class],
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun birdDao(): BirdDao
     abstract fun cageDao(): CageDao
     abstract fun feedingDao(): FeedingDao
+    abstract fun nestingDao(): NestingDao
 
     companion object {
         private val MIGRATION_2_3 = object : Migration(2, 3) {
@@ -78,6 +80,31 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE birds ADD COLUMN ringNumber TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE birds ADD COLUMN ringColor TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE birds ADD COLUMN motherManual TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE birds ADD COLUMN fatherManual TEXT NOT NULL DEFAULT ''")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS nesting_records (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        motherId INTEGER,
+                        fatherId INTEGER,
+                        motherManual TEXT NOT NULL,
+                        fatherManual TEXT NOT NULL,
+                        date INTEGER NOT NULL,
+                        eggInNest INTEGER NOT NULL,
+                        expectedHatchDate INTEGER,
+                        status TEXT NOT NULL,
+                        notes TEXT NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -88,7 +115,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "bird_nursery_database"
                 )
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                 INSTANCE = instance
                 instance

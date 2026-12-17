@@ -1,6 +1,7 @@
 package com.example.birdnursery.ui.screens.birddetail
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +25,6 @@ import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -48,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -55,23 +56,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.birdnursery.data.model.Bird
-import com.example.birdnursery.data.model.feedingLevel
-import com.example.birdnursery.data.model.formatRemainingTime
-import com.example.birdnursery.data.model.hasHatched
+import com.example.birdnursery.data.model.formatBirthDateLabel
+import com.example.birdnursery.theme.BeigeDark
 import com.example.birdnursery.theme.BeigeLight
 import com.example.birdnursery.theme.BeigeMedium
 import com.example.birdnursery.theme.BrownDark
 import com.example.birdnursery.theme.BrownGold
 import com.example.birdnursery.theme.BrownMedium
-import com.example.birdnursery.theme.FeedingFed
 import com.example.birdnursery.theme.FeedingHungry
-import com.example.birdnursery.ui.components.FeederView
 import com.example.birdnursery.ui.components.GouldianBirdImage
-import com.example.birdnursery.ui.components.rememberCurrentTime
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
+import com.example.birdnursery.ui.components.ringColorFor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,7 +80,6 @@ fun BirdDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var showDeleteConfirm by remember { mutableStateOf(false) }
-    val now = rememberCurrentTime(1_000L)
 
     LaunchedEffect(birdId) {
         viewModel.loadBird(birdId)
@@ -123,7 +116,9 @@ fun BirdDetailScreen(
     ) { paddingValues ->
         if (bird == null) {
             Box(
-                modifier = Modifier.fillMaxSize().padding(paddingValues),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
                 contentAlignment = Alignment.Center
             ) {
                 CircularProgressIndicator(color = BrownGold)
@@ -148,112 +143,52 @@ fun BirdDetailScreen(
                             .fillMaxWidth()
                             .height(240.dp)
                             .padding(12.dp)
+                            .clip(RoundedCornerShape(14.dp))
                     )
                 }
 
-                bird.expectedHatchDate?.let { hatchDate ->
-                    val hatched = hasHatched(hatchDate, now)
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = BeigeMedium)
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                            Text(
-                                if (hatched) "🐣 Птенец вылупился!" else "🥚 Скоро вылупление",
-                                fontWeight = FontWeight.Bold,
-                                color = BrownDark,
-                                fontSize = 18.sp
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                if (hatched) "Яйцо раскрылось, ${bird.name} уже в гнезде"
-                                else "Осталось ${formatRemainingTime(hatchDate - now)}",
-                                color = if (hatched) FeedingFed else BrownMedium,
-                                fontSize = 14.sp
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                "Примерная дата: ${formatHatchDate(hatchDate)}",
-                                color = BrownMedium,
-                                fontSize = 12.sp
-                            )
-                        }
-                    }
-                }
-
-                val level = feedingLevel(
-                    lastFeedingTime = uiState.lastFeeding?.feedingTime,
-                    feedingIntervalHours = bird.feedingIntervalHours,
-                    now = now
-                )
-                val needsFeeding = level <= 0f
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = BeigeMedium)
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                        Text("Кормушка", fontWeight = FontWeight.Bold, color = BrownDark, fontSize = 18.sp)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            FeederView(
-                                level = level,
-                                modifier = Modifier.size(width = 110.dp, height = 140.dp)
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    if (needsFeeding) "Корм закончился — пора кормить"
-                                    else "Корма хватит ещё на ${formatRemainingTime((bird.feedingIntervalHours * 3_600_000L) - (now - (uiState.lastFeeding?.feedingTime ?: now)))}",
-                                    color = if (needsFeeding) FeedingHungry else FeedingFed,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 14.sp
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                uiState.lastFeeding?.let { feeding ->
-                                    Text(
-                                        "Последнее кормление: ${formatDateTime(feeding.feedingTime)}",
-                                        color = BrownMedium,
-                                        fontSize = 12.sp
-                                    )
-                                } ?: Text("Ещё не кормили", color = BrownMedium, fontSize = 12.sp)
-                                Text(
-                                    "Интервал: каждые ${bird.feedingIntervalHours} ч",
-                                    color = BrownMedium,
-                                    fontSize = 12.sp
-                                )
-                            }
-                        }
-                        Button(
-                            onClick = { viewModel.feedBird(bird.id) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (needsFeeding) FeedingHungry else FeedingFed,
-                                contentColor = Color.White
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(if (needsFeeding) "Насыпать корм" else "Покормить ещё раз", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
+                val motherName = uiState.mother?.name
+                    ?: bird.motherManual.ifBlank { null }
+                val fatherName = uiState.father?.name
+                    ?: bird.fatherManual.ifBlank { null }
 
                 Card(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = BeigeMedium)
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text("Информация", fontWeight = FontWeight.Bold, color = BrownDark, fontSize = 18.sp)
                         InfoRow("Имя", bird.name)
                         if (bird.species.isNotEmpty()) InfoRow("Вид", bird.species)
                         if (bird.sex.isNotEmpty()) InfoRow("Пол", bird.sex)
-                        if (bird.weight.isNotEmpty()) InfoRow("Вес", "${bird.weight} г")
-                        if (bird.birthDate.isNotEmpty()) InfoRow("Дата рождения", bird.birthDate)
+                        if (bird.birthDate.isNotEmpty()) {
+                            InfoRow("Дата рождения", formatBirthDateLabel(bird.birthDate))
+                        }
                         if (bird.arrivalDate.isNotEmpty()) InfoRow("Дата привоза", bird.arrivalDate)
-                        if (bird.diseases.isNotEmpty()) InfoRow("Болезни", bird.diseases)
+                        if (bird.ringNumber.isNotBlank()) InfoRow("Номер кольца", bird.ringNumber)
+                        if (bird.ringColor.isNotBlank()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Цвет кольца: ", color = BrownMedium, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                ringColorFor(bird.ringColor)?.let { color ->
+                                    Box(
+                                        modifier = Modifier
+                                            .size(12.dp)
+                                            .clip(CircleShape)
+                                            .background(color)
+                                            .border(1.dp, BrownDark.copy(alpha = 0.4f), CircleShape)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                }
+                                Text(bird.ringColor, color = BrownDark, fontSize = 14.sp)
+                            }
+                        }
+                        InfoRow("Мать", motherName ?: "не указана")
+                        InfoRow("Отец", fatherName ?: "не указан")
                         if (bird.notes.isNotEmpty()) InfoRow("Заметки", bird.notes)
                     }
                 }
@@ -263,7 +198,9 @@ fun BirdDetailScreen(
                     colors = CardDefaults.cardColors(containerColor = BeigeMedium)
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -278,6 +215,7 @@ fun BirdDetailScreen(
                             FamilyMemberCard(
                                 relation = "Мать",
                                 relative = uiState.mother,
+                                manualName = bird.motherManual,
                                 onClick = onBirdClick,
                                 modifier = Modifier.weight(1f)
                             )
@@ -285,6 +223,7 @@ fun BirdDetailScreen(
                             FamilyMemberCard(
                                 relation = "Отец",
                                 relative = uiState.father,
+                                manualName = bird.fatherManual,
                                 onClick = onBirdClick,
                                 modifier = Modifier.weight(1f)
                             )
@@ -293,6 +232,7 @@ fun BirdDetailScreen(
                         FamilyMemberCard(
                             relation = "Эта птица",
                             relative = bird,
+                            manualName = "",
                             onClick = {},
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -300,7 +240,9 @@ fun BirdDetailScreen(
                             TreeConnector()
                             Text("Дети", color = BrownMedium, fontSize = 12.sp)
                             Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 uiState.children.forEach { child ->
@@ -311,13 +253,17 @@ fun BirdDetailScreen(
                                             else -> "Птенец"
                                         },
                                         relative = child,
+                                        manualName = "",
                                         onClick = onBirdClick,
                                         modifier = Modifier.width(130.dp)
                                     )
                                 }
                             }
                         }
-                        if (uiState.mother == null && uiState.father == null && uiState.children.isEmpty()) {
+                        if (uiState.mother == null && uiState.father == null &&
+                            bird.motherManual.isBlank() && bird.fatherManual.isBlank() &&
+                            uiState.children.isEmpty()
+                        ) {
                             Text(
                                 "Родственники пока не указаны",
                                 color = BrownMedium,
@@ -339,32 +285,6 @@ fun BirdDetailScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Дерево")
-                        }
-                    }
-                }
-
-                if (uiState.feedingHistory.isNotEmpty()) {
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = BeigeMedium)
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                            Text("История кормлений", fontWeight = FontWeight.Bold, color = BrownDark, fontSize = 18.sp)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            uiState.feedingHistory.take(10).forEach { record ->
-                                Text(
-                                    "• ${formatDateTime(record.feedingTime)}",
-                                    color = BrownMedium,
-                                    fontSize = 13.sp
-                                )
-                            }
-                            if (uiState.feedingHistory.size > 10) {
-                                Text(
-                                    "И ещё ${uiState.feedingHistory.size - 10}",
-                                    color = BrownMedium,
-                                    fontSize = 12.sp
-                                )
-                            }
                         }
                     }
                 }
@@ -407,9 +327,12 @@ fun BirdDetailScreen(
 private fun FamilyMemberCard(
     relation: String,
     relative: Bird?,
+    manualName: String,
     onClick: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val displayName = relative?.name
+        ?: manualName.ifBlank { if (relation == "Отец") "Не указан" else "Не указана" }
     Surface(
         modifier = modifier.clickable(enabled = relative != null) { relative?.let { onClick(it.id) } },
         shape = RoundedCornerShape(12.dp),
@@ -420,10 +343,17 @@ private fun FamilyMemberCard(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (relative != null) {
-                GouldianBirdImage(bird = relative, modifier = Modifier.size(42.dp))
+                GouldianBirdImage(
+                    bird = relative,
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                )
             } else {
                 Box(
-                    modifier = Modifier.size(42.dp).background(color = BeigeMedium, shape = CircleShape),
+                    modifier = Modifier
+                        .size(42.dp)
+                        .background(color = BeigeMedium, shape = CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Text("—", color = BrownDark, fontWeight = FontWeight.Bold)
@@ -431,11 +361,12 @@ private fun FamilyMemberCard(
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                relative?.name ?: if (relation == "Отец") "Не указан" else "Не указана",
+                displayName,
                 color = BrownDark,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
-                maxLines = 1
+                maxLines = 2,
+                textAlign = TextAlign.Center
             )
             Text(relation, color = BrownMedium, fontSize = 11.sp, textAlign = TextAlign.Center)
         }
@@ -453,14 +384,4 @@ private fun InfoRow(label: String, value: String) {
         Text("$label: ", color = BrownMedium, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         Text(value, color = BrownDark, fontSize = 14.sp)
     }
-}
-
-private fun formatDateTime(value: Long): String {
-    return SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(value))
-}
-
-private fun formatHatchDate(value: Long): String {
-    return SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).apply {
-        timeZone = TimeZone.getTimeZone("UTC")
-    }.format(Date(value))
 }

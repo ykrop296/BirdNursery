@@ -9,12 +9,13 @@ import androidx.navigation3.ui.NavDisplay
 import com.example.birdnursery.ui.screens.addbird.AddBirdScreen
 import com.example.birdnursery.ui.screens.birddetail.BirdDetailScreen
 import com.example.birdnursery.ui.screens.home.HomeScreen
+import com.example.birdnursery.ui.screens.nesting.NestingScreen
 import com.example.birdnursery.ui.screens.pedigree.PedigreeScreen
 
 @Composable
 fun MainNavigation() {
     val backStack = rememberNavBackStack(Main)
-    // Защита от пустого бэкстека после восстановления состояния (upgrade/process death)
+    // Защита от пустого стека после восстановления состояния (process death)
     if (backStack.isEmpty()) {
         backStack.add(Main)
     }
@@ -27,6 +28,14 @@ fun MainNavigation() {
                 HomeScreen(
                     onAddBird = { backStack.add(AddBird) },
                     onBirdClick = { birdId -> backStack.add(BirdDetail(birdId)) },
+                    onOpenNesting = { backStack.add(Nesting) },
+                    modifier = Modifier.safeDrawingPadding()
+                )
+            }
+            entry<Nesting> {
+                NestingScreen(
+                    onNavigateBack = { backStack.removeLastOrNull() },
+                    onAddBird = { backStack.add(AddBird) },
                     modifier = Modifier.safeDrawingPadding()
                 )
             }
