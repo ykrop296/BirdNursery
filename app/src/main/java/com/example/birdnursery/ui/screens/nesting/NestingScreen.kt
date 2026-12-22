@@ -1,7 +1,9 @@
 package com.example.birdnursery.ui.screens.nesting
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,10 +20,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -30,34 +34,33 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -88,54 +91,86 @@ import java.util.TimeZone
 @Composable
 fun NestingScreen(
     onNavigateBack: () -> Unit,
-    onAddBird: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: NestingViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
+    var selectedRecordId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
     var recordToDelete by remember { mutableStateOf<NestingRecord?>(null) }
+
+    val selectedRecord = uiState.records.find { it.id == selectedRecordId }
+
+    BackHandler(enabled = selectedRecordId != null) {
+        selectedRecordId = null
+    }
+
+    LaunchedEffect(selectedRecordId, uiState.records) {
+        if (selectedRecordId != null && selectedRecord == null) {
+            selectedRecordId = null
+        }
+    }
 
     Scaffold(
         modifier = modifier,
         containerColor = BeigeLight,
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "Гнездование",
-                        color = BrownDark,
-                        fontWeight = FontWeight.Bold
+            if (selectedRecord != null) {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = "Запись о гнездовании",
+                            color = BrownDark,
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = { selectedRecordId = null }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Назад к списку",
+                                tint = BrownDark
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = BeigeMedium
                     )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = BeigeMedium
                 )
-            )
+            } else {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = "Гнездование",
+                            color = BrownDark,
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = BeigeMedium
+                    )
+                )
+            }
         },
         bottomBar = {
             AppBottomBar(
                 selected = "nesting",
                 onBirds = onNavigateBack,
                 onNesting = {},
-                onAddBird = onAddBird
+                onAddBird = { showAddDialog = true }
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showAddDialog = true },
-                containerColor = BrownGold,
-                contentColor = Color.White
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "Новое гнездование"
-                )
-            }
         }
     ) { innerPadding ->
-        if (uiState.records.isEmpty()) {
+        if (selectedRecord != null) {
+            NestingDetailContent(
+                record = selectedRecord,
+                birds = uiState.birds,
+                onHatchedChange = { count -> viewModel.updateHatchedCount(selectedRecord.id, count) },
+                onDelete = { recordToDelete = selectedRecord },
+                modifier = Modifier.padding(innerPadding)
+            )
+        } else if (uiState.records.isEmpty()) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -154,7 +189,7 @@ fun NestingScreen(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Нажмите + чтобы добавить",
+                    text = "Нажмите «Добавить» внизу, чтобы добавить",
                     color = BrownMedium,
                     fontSize = 14.sp
                 )
@@ -165,14 +200,13 @@ fun NestingScreen(
                     .fillMaxSize()
                     .padding(innerPadding),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(uiState.records, key = { it.id }) { record ->
                     NestingRecordCard(
                         record = record,
                         birds = uiState.birds,
-                        onStatusChange = { status -> viewModel.updateStatus(record.id, status) },
-                        onDelete = { recordToDelete = record }
+                        onClick = { selectedRecordId = record.id }
                     )
                 }
             }
@@ -182,14 +216,14 @@ fun NestingScreen(
     if (showAddDialog) {
         AddNestingDialog(
             birds = uiState.birds,
-            onSave = { motherId, fatherId, motherManual, fatherManual, date, eggInNest, expectedHatchDate, notes ->
+            onSave = { motherId, fatherId, motherManual, fatherManual, date, eggsCount, expectedHatchDate, notes ->
                 viewModel.addRecord(
                     motherId = motherId,
                     fatherId = fatherId,
                     motherManual = motherManual,
                     fatherManual = fatherManual,
                     date = date,
-                    eggInNest = eggInNest,
+                    eggsCount = eggsCount,
                     expectedHatchDate = expectedHatchDate,
                     notes = notes
                 )
@@ -220,6 +254,7 @@ fun NestingScreen(
                 TextButton(
                     onClick = {
                         viewModel.deleteRecord(record)
+                        if (selectedRecordId == record.id) selectedRecordId = null
                         recordToDelete = null
                     }
                 ) {
@@ -239,8 +274,86 @@ fun NestingScreen(
 private fun NestingRecordCard(
     record: NestingRecord,
     birds: List<Bird>,
-    onStatusChange: (String) -> Unit,
-    onDelete: () -> Unit
+    onClick: () -> Unit
+) {
+    val motherLabel = motherName(record, birds)
+    val fatherLabel = fatherName(record, birds)
+    val badgeColor = statusColor(record)
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable { onClick() }
+            .border(
+                width = 1.dp,
+                color = BeigeDark,
+                shape = RoundedCornerShape(14.dp)
+            ),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = BeigeMedium)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = formatDate(record.date),
+                    color = BrownDark,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Box(
+                    modifier = Modifier
+                        .background(
+                            color = badgeColor.copy(alpha = 0.15f),
+                            shape = RoundedCornerShape(6.dp)
+                        )
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = statusLabel(record),
+                        color = badgeColor,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = BrownMedium
+                )
+            }
+
+            Text(
+                text = "Мать: $motherLabel · Отец: $fatherLabel",
+                color = BrownDark,
+                fontSize = 14.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Text(
+                text = "Яиц: ${record.eggsCount}",
+                color = BrownMedium,
+                fontSize = 13.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun NestingDetailContent(
+    record: NestingRecord,
+    birds: List<Bird>,
+    onHatchedChange: (Int) -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val now by produceState(initialValue = System.currentTimeMillis()) {
         while (true) {
@@ -251,149 +364,265 @@ private fun NestingRecordCard(
 
     val mother = birds.find { it.id == record.motherId }
     val father = birds.find { it.id == record.fatherId }
-    val motherLabel = mother?.name ?: record.motherManual.ifBlank { "не указана" }
-    val fatherLabel = father?.name ?: record.fatherManual.ifBlank { "не указан" }
+    val motherLabel = motherName(record, birds)
+    val fatherLabel = fatherName(record, birds)
     val expected = record.expectedHatchDate
+    val badgeColor = statusColor(record)
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(
-                width = 1.dp,
-                color = BeigeDark,
-                shape = RoundedCornerShape(16.dp)
-            ),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = BeigeMedium)
+    var hatchedText by remember(record.id) { mutableStateOf(record.hatchedCount.toString()) }
+    LaunchedEffect(record.hatchedCount) {
+        hatchedText = record.hatchedCount.toString()
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(
+        Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .border(
+                    width = 1.dp,
+                    color = BeigeDark,
+                    shape = RoundedCornerShape(16.dp)
+                ),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = BeigeMedium)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = formatDate(record.date),
+                        color = BrownDark,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                color = badgeColor.copy(alpha = 0.15f),
+                                shape = RoundedCornerShape(6.dp)
+                            )
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = statusFullLabel(record),
+                            color = badgeColor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
                 Text(
-                    text = formatDate(record.date),
+                    text = "Мать: $motherLabel",
+                    color = BrownDark,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = "Отец: $fatherLabel",
+                    color = BrownDark,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
+
+                if (record.eggsCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                color = BeigeLight,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .padding(10.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "🥚 Яиц в гнезде: ${record.eggsCount}",
+                                color = BrownDark,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp
+                            )
+                            if (record.hatchedCount > 0) {
+                                Text(
+                                    text = "🐣 Вылупилось: ${record.hatchedCount}",
+                                    color = FeedingFed,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            if (expected != null) {
+                                val hatched = hasHatched(expected, now)
+                                Text(
+                                    text = if (hatched) {
+                                        "🐣 Птенец вылупился!"
+                                    } else {
+                                        "Осталось: ${formatRemainingTime(expected - now)}"
+                                    },
+                                    color = if (hatched) FeedingFed else BrownMedium,
+                                    fontSize = 14.sp,
+                                    fontWeight = if (hatched) FontWeight.Bold else FontWeight.Normal
+                                )
+                                Text(
+                                    text = "Примерная дата: ${formatDate(expected)}",
+                                    color = BrownMedium,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (record.notes.isNotBlank()) {
+                    Text(
+                        text = "Заметки: ${record.notes}",
+                        color = BrownMedium,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(
+                    width = 1.dp,
+                    color = BeigeDark,
+                    shape = RoundedCornerShape(16.dp)
+                ),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = BeigeMedium)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Сколько птенцов вылупилось?",
                     color = BrownDark,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp
                 )
-                Spacer(modifier = Modifier.weight(1f))
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "Удалить",
-                        tint = FeedingHungry
-                    )
-                }
-            }
-
-            Text(
-                text = "Мать: $motherLabel",
-                color = BrownDark,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium
-            )
-            Text(
-                text = "Отец: $fatherLabel",
-                color = BrownDark,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium
-            )
-
-            if (record.eggInNest) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            color = BeigeLight,
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        .padding(10.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = "🥚 Яйцо в гнезде",
-                            color = BrownDark,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                        if (expected != null) {
-                            val hatched = hasHatched(expected, now)
-                            Text(
-                                text = if (hatched) {
-                                    "🐣 Птенец вылупился!"
-                                } else {
-                                    "Осталось: ${formatRemainingTime(expected - now)}"
-                                },
-                                color = if (hatched) FeedingFed else BrownMedium,
-                                fontSize = 14.sp,
-                                fontWeight = if (hatched) FontWeight.Bold else FontWeight.Normal
-                            )
-                            Text(
-                                text = "Примерная дата: ${formatDate(expected)}",
-                                color = BrownMedium,
-                                fontSize = 13.sp
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (record.notes.isNotBlank()) {
                 Text(
-                    text = "Заметки: ${record.notes}",
+                    text = "Всего яиц: ${record.eggsCount}",
                     color = BrownMedium,
                     fontSize = 13.sp
                 )
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = record.status == NestingStatus.PENDING,
-                        onClick = { onStatusChange(NestingStatus.PENDING) },
-                        label = { Text("⏳ Ожидание", fontSize = 13.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = BrownGold,
-                            selectedLabelColor = Color.White,
-                            containerColor = BeigeLight,
-                            labelColor = BrownDark
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = hatchedText,
+                        onValueChange = { value ->
+                            hatchedText = value.filter { it.isDigit() }.take(3)
+                        },
+                        label = { Text("Вылупилось") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = BrownGold,
+                            unfocusedBorderColor = BeigeDark,
+                            focusedLabelColor = BrownGold,
+                            unfocusedLabelColor = BrownMedium,
+                            cursorColor = BrownGold,
+                            focusedTextColor = BrownDark,
+                            unfocusedTextColor = BrownDark
                         )
                     )
-                    FilterChip(
-                        selected = record.status == NestingStatus.HATCHED,
-                        onClick = { onStatusChange(NestingStatus.HATCHED) },
-                        label = { Text("✅ Вылупился", fontSize = 13.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = BrownGold,
-                            selectedLabelColor = Color.White,
-                            containerColor = BeigeLight,
-                            labelColor = BrownDark
+                    Button(
+                        onClick = {
+                            val maxCount = if (record.eggsCount > 0) record.eggsCount else 999
+                            val count = (hatchedText.toIntOrNull() ?: 0).coerceIn(0, maxCount)
+                            hatchedText = count.toString()
+                            onHatchedChange(count)
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = BrownGold,
+                            contentColor = Color.White
                         )
-                    )
+                    ) {
+                        Text("Сохранить")
+                    }
                 }
-                FilterChip(
-                    selected = record.status == NestingStatus.NOT_HATCHED,
-                    onClick = { onStatusChange(NestingStatus.NOT_HATCHED) },
-                    label = { Text("❌ Не вылупился", fontSize = 13.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = BrownGold,
-                        selectedLabelColor = Color.White,
-                        containerColor = BeigeLight,
-                        labelColor = BrownDark
-                    )
-                )
-            }
-
-            if (mother != null && father != null) {
-                HorizontalDivider(color = BeigeDark)
-                OffspringForecast(mother = mother, father = father)
             }
         }
+
+        if (mother != null && father != null) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(
+                        width = 1.dp,
+                        color = BeigeDark,
+                        shape = RoundedCornerShape(16.dp)
+                    ),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = BeigeMedium)
+            ) {
+                OffspringForecast(
+                    mother = mother,
+                    father = father,
+                    modifier = Modifier.padding(14.dp)
+                )
+            }
+        }
+
+        OutlinedButton(
+            onClick = onDelete,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = FeedingHungry)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Delete,
+                contentDescription = null
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(text = "Удалить запись")
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
+
+private fun statusLabel(record: NestingRecord): String = when {
+    record.hatchedCount > 0 -> "Вылупилось: ${record.hatchedCount}"
+    record.status == NestingStatus.NOT_HATCHED -> "Не вылупился"
+    else -> "Ожидание"
+}
+
+private fun statusFullLabel(record: NestingRecord): String = when {
+    record.hatchedCount > 0 -> "✅ Вылупилось: ${record.hatchedCount}"
+    record.status == NestingStatus.NOT_HATCHED -> "❌ Не вылупился"
+    else -> "⏳ Ожидание"
+}
+
+private fun statusColor(record: NestingRecord): Color = when {
+    record.hatchedCount > 0 -> FeedingFed
+    record.status == NestingStatus.NOT_HATCHED -> FeedingHungry
+    else -> BrownMedium
+}
+
+private fun motherName(record: NestingRecord, birds: List<Bird>): String =
+    birds.find { it.id == record.motherId }?.name ?: record.motherManual.ifBlank { "не указана" }
+
+private fun fatherName(record: NestingRecord, birds: List<Bird>): String =
+    birds.find { it.id == record.fatherId }?.name ?: record.fatherManual.ifBlank { "не указан" }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -405,7 +634,7 @@ private fun AddNestingDialog(
         motherManual: String,
         fatherManual: String,
         date: Long,
-        eggInNest: Boolean,
+        eggsCount: Int,
         expectedHatchDate: Long?,
         notes: String
     ) -> Unit,
@@ -416,7 +645,7 @@ private fun AddNestingDialog(
     var motherManual by remember { mutableStateOf("") }
     var fatherManual by remember { mutableStateOf("") }
     var dateMillis by remember { mutableStateOf(System.currentTimeMillis()) }
-    var eggInNest by remember { mutableStateOf(false) }
+    var eggsText by remember { mutableStateOf("") }
     var hatchDateMillis by remember { mutableStateOf<Long?>(null) }
     var notes by remember { mutableStateOf("") }
     var pickerRole by remember { mutableStateOf<String?>(null) }
@@ -479,27 +708,30 @@ private fun AddNestingDialog(
                     Text(text = "Дата гнездования: ${formatDate(dateMillis)}")
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Яйцо в гнезде",
-                        color = BrownDark,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.weight(1f)
+                OutlinedTextField(
+                    value = eggsText,
+                    onValueChange = { value ->
+                        val filtered = value.filter { it.isDigit() }.take(3)
+                        eggsText = filtered
+                        if ((filtered.toIntOrNull() ?: 0) == 0) {
+                            hatchDateMillis = null
+                        }
+                    },
+                    label = { Text("Количество яиц") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = BrownGold,
+                        unfocusedBorderColor = BrownMedium,
+                        focusedTextColor = BrownDark,
+                        unfocusedTextColor = BrownDark,
+                        cursorColor = BrownGold
                     )
-                    Switch(
-                        checked = eggInNest,
-                        onCheckedChange = { checked ->
-                            eggInNest = checked
-                            if (!checked) hatchDateMillis = null
-                        },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = BrownGold
-                        )
-                    )
-                }
+                )
 
-                if (eggInNest) {
+                val eggsCount = eggsText.toIntOrNull() ?: 0
+                if (eggsCount > 0) {
                     OutlinedButton(
                         onClick = { showHatchPicker = true },
                         modifier = Modifier.fillMaxWidth(),
@@ -537,8 +769,8 @@ private fun AddNestingDialog(
                         if (motherId == null) motherManual.trim() else "",
                         if (fatherId == null) fatherManual.trim() else "",
                         dateMillis,
-                        eggInNest,
-                        if (eggInNest) hatchDateMillis else null,
+                        eggsText.toIntOrNull() ?: 0,
+                        if ((eggsText.toIntOrNull() ?: 0) > 0) hatchDateMillis else null,
                         notes.trim()
                     )
                 },

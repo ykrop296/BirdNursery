@@ -6,7 +6,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.birdnursery.BirdNurseryApp
 import com.example.birdnursery.data.model.Bird
+import com.example.birdnursery.data.model.BirdRing
 import com.example.birdnursery.data.model.GouldianGenetics
+import com.example.birdnursery.data.model.decodeRings
+import com.example.birdnursery.data.model.encodeRings
 import com.example.birdnursery.data.model.formatBirthDateStorage
 import com.example.birdnursery.data.model.parseBirthMonthYear
 import com.example.birdnursery.data.repository.BirdRepository
@@ -26,9 +29,16 @@ data class AddBirdUiState(
     val arrivalDate: String = "",
     val sex: String = "",
     val notes: String = "",
+    val isDead: Boolean = false,
+    val deathDate: String = "",
     val photoUri: String? = null,
     val ringNumber: String = "",
     val ringColor: String = "",
+    val ringNote: String = "",
+    val extraRings: List<BirdRing> = emptyList(),
+    val newRingColor: String = "",
+    val newRingNumber: String = "",
+    val newRingNote: String = "",
     val motherId: Long? = null,
     val fatherId: Long? = null,
     val motherManual: String = "",
@@ -82,9 +92,16 @@ class AddBirdViewModel(application: Application) : AndroidViewModel(application)
                         arrivalDate = bird.arrivalDate,
                         sex = bird.sex,
                         notes = bird.notes,
+                        isDead = bird.isDead,
+                        deathDate = bird.deathDate,
                         photoUri = bird.photoUri,
                         ringNumber = bird.ringNumber,
                         ringColor = bird.ringColor,
+                        ringNote = bird.ringNote,
+                        extraRings = decodeRings(bird.extraRings),
+                        newRingColor = "",
+                        newRingNumber = "",
+                        newRingNote = "",
                         motherId = bird.motherId,
                         fatherId = bird.fatherId,
                         motherManual = bird.motherManual,
@@ -115,9 +132,42 @@ class AddBirdViewModel(application: Application) : AndroidViewModel(application)
     fun updateSpecies(value: String) = _uiState.update { it.copy(species = value) }
     fun updateArrivalDate(value: String) = _uiState.update { it.copy(arrivalDate = value) }
     fun updateNotes(value: String) = _uiState.update { it.copy(notes = value) }
+    fun updateIsDead(value: Boolean) = _uiState.update {
+        it.copy(isDead = value, deathDate = if (value) it.deathDate else "")
+    }
+    fun updateDeathDate(value: String) = _uiState.update { it.copy(deathDate = value) }
     fun updateRingNumber(value: String) = _uiState.update { it.copy(ringNumber = value) }
     fun updateRingColor(value: String) = _uiState.update {
         it.copy(ringColor = if (it.ringColor == value) "" else value)
+    }
+    fun updateNewRingColor(value: String) = _uiState.update {
+        it.copy(newRingColor = if (it.newRingColor == value) "" else value)
+    }
+    fun updateRingNote(value: String) = _uiState.update { it.copy(ringNote = value) }
+    fun updateNewRingNumber(value: String) = _uiState.update {
+        it.copy(newRingNumber = value.filter { ch -> ch != ';' && ch != '|' })
+    }
+    fun updateNewRingNote(value: String) = _uiState.update {
+        it.copy(newRingNote = value.filter { ch -> ch != ';' && ch != '|' })
+    }
+    fun addExtraRing() {
+        _uiState.update { state ->
+            if (state.newRingColor.isBlank() && state.newRingNumber.isBlank() && state.newRingNote.isBlank()) return@update state
+            state.copy(
+                extraRings = state.extraRings + BirdRing(
+                    color = state.newRingColor,
+                    number = state.newRingNumber.trim(),
+                    note = state.newRingNote.trim()
+                ),
+                newRingColor = "",
+                newRingNumber = "",
+                newRingNote = ""
+            )
+        }
+    }
+    fun removeExtraRing(index: Int) = _uiState.update { state ->
+        if (index !in state.extraRings.indices) state
+        else state.copy(extraRings = state.extraRings.filterIndexed { i, _ -> i != index })
     }
 
     fun updateBirthMonth(month: Int?) = _uiState.update {
@@ -202,6 +252,8 @@ class AddBirdViewModel(application: Application) : AndroidViewModel(application)
                 sex = state.sex,
                 diseases = state.diseases.trim(),
                 notes = state.notes.trim(),
+                isDead = state.isDead,
+                deathDate = if (state.isDead) state.deathDate.trim() else "",
                 feedingIntervalHours = state.feedingIntervalHours,
                 cageId = state.cageId,
                 photoUri = state.photoUri,
@@ -213,6 +265,8 @@ class AddBirdViewModel(application: Application) : AndroidViewModel(application)
                 bodyGenotype = state.bodyGenotype,
                 ringNumber = state.ringNumber.trim(),
                 ringColor = state.ringColor,
+                ringNote = state.ringNote.trim(),
+                extraRings = encodeRings(state.extraRings),
                 motherManual = if (state.motherId == null) state.motherManual.trim() else "",
                 fatherManual = if (state.fatherId == null) state.fatherManual.trim() else ""
             )

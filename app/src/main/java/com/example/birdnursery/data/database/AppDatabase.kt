@@ -13,7 +13,7 @@ import com.example.birdnursery.data.model.NestingRecord
 
 @Database(
     entities = [Bird::class, Cage::class, FeedingRecord::class, NestingRecord::class],
-    version = 5,
+    version = 8,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -105,6 +105,57 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE birds ADD COLUMN isDead INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE birds ADD COLUMN deathDate TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE birds ADD COLUMN extraRings TEXT NOT NULL DEFAULT ''")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS nesting_records_new (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        motherId INTEGER,
+                        fatherId INTEGER,
+                        motherManual TEXT NOT NULL,
+                        fatherManual TEXT NOT NULL,
+                        date INTEGER NOT NULL,
+                        eggsCount INTEGER NOT NULL,
+                        hatchedCount INTEGER NOT NULL,
+                        expectedHatchDate INTEGER,
+                        status TEXT NOT NULL,
+                        notes TEXT NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO nesting_records_new (
+                        id, motherId, fatherId, motherManual, fatherManual, date,
+                        eggsCount, hatchedCount, expectedHatchDate, status, notes
+                    )
+                    SELECT id, motherId, fatherId, motherManual, fatherManual, date,
+                        CASE WHEN eggInNest = 1 THEN 1 ELSE 0 END,
+                        CASE WHEN status = 'HATCHED' THEN 1 ELSE 0 END,
+                        expectedHatchDate, status, notes
+                    FROM nesting_records
+                    """.trimIndent()
+                )
+                db.execSQL("DROP TABLE nesting_records")
+                db.execSQL("ALTER TABLE nesting_records_new RENAME TO nesting_records")
+            }
+        }
+
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE birds ADD COLUMN ringNote TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -115,7 +166,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "bird_nursery_database"
                 )
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                     .build()
                 INSTANCE = instance
                 instance

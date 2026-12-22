@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.birdnursery.data.model.Bird
+import com.example.birdnursery.data.model.decodeRings
 import com.example.birdnursery.data.model.formatBirthDateLabel
 import com.example.birdnursery.theme.BeigeDark
 import com.example.birdnursery.theme.BeigeLight
@@ -66,6 +67,7 @@ import com.example.birdnursery.theme.BrownMedium
 import com.example.birdnursery.theme.FeedingHungry
 import com.example.birdnursery.ui.components.GouldianBirdImage
 import com.example.birdnursery.ui.components.ringColorFor
+import com.example.birdnursery.ui.components.ringColorLabel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -166,6 +168,14 @@ fun BirdDetailScreen(
                         InfoRow("Имя", bird.name)
                         if (bird.species.isNotEmpty()) InfoRow("Вид", bird.species)
                         if (bird.sex.isNotEmpty()) InfoRow("Пол", bird.sex)
+                        InfoRow(
+                            "Статус",
+                            if (bird.isDead) "Погибла" else "Жива",
+                            valueColor = if (bird.isDead) FeedingHungry else BrownDark
+                        )
+                        if (bird.isDead && bird.deathDate.isNotBlank()) {
+                            InfoRow("Дата смерти", bird.deathDate, valueColor = FeedingHungry)
+                        }
                         if (bird.birthDate.isNotEmpty()) {
                             InfoRow("Дата рождения", formatBirthDateLabel(bird.birthDate))
                         }
@@ -184,8 +194,17 @@ fun BirdDetailScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                 }
-                                Text(bird.ringColor, color = BrownDark, fontSize = 14.sp)
+                                Text(ringColorLabel(bird.ringColor), color = BrownDark, fontSize = 14.sp)
                             }
+                        }
+                        if (bird.ringNote.isNotBlank()) InfoRow("Заметка к кольцу", bird.ringNote)
+                        decodeRings(bird.extraRings).forEach { ring ->
+                            val ringText = listOf(
+                                ringColorLabel(ring.color),
+                                ring.number.ifBlank { "без номера" }
+                            ).joinToString(" · ")
+                            InfoRow("Доп. кольцо", ringText)
+                            if (ring.note.isNotBlank()) InfoRow("Заметка к кольцу", ring.note)
                         }
                         InfoRow("Мать", motherName ?: "не указана")
                         InfoRow("Отец", fatherName ?: "не указан")
@@ -379,9 +398,9 @@ private fun TreeConnector() {
 }
 
 @Composable
-private fun InfoRow(label: String, value: String) {
+private fun InfoRow(label: String, value: String, valueColor: Color = BrownDark) {
     Row(modifier = Modifier.fillMaxWidth()) {
         Text("$label: ", color = BrownMedium, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-        Text(value, color = BrownDark, fontSize = 14.sp)
+        Text(value, color = valueColor, fontSize = 14.sp)
     }
 }

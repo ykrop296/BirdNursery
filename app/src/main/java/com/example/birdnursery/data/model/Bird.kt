@@ -37,6 +37,10 @@ data class Bird(
     val bodyGenotype: String = "GGoo",
     val ringNumber: String = "",
     val ringColor: String = "",
+    val ringNote: String = "",
     val motherManual: String = "",
     val fatherManual: String = "",
+    val isDead: Boolean = false,
+    val deathDate: String = "",
+    val extraRings: String = ""
 )

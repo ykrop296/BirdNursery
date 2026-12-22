@@ -50,5 +50,6 @@ class BirdRepository(
     suspend fun insertNestingRecord(record: NestingRecord): Long = nestingDao.insert(record)
     suspend fun updateNestingRecord(record: NestingRecord) = nestingDao.update(record)
     suspend fun deleteNestingRecord(record: NestingRecord) = nestingDao.delete(record)
-    suspend fun updateNestingStatus(id: Long, status: String) = nestingDao.updateStatus(id, status)
+    suspend fun updateNestingHatched(id: Long, hatchedCount: Int, status: String) =
+        nestingDao.updateHatchedCount(id, hatchedCount, status)
 }

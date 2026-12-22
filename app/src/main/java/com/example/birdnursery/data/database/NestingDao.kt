@@ -22,6 +22,6 @@ interface NestingDao {
     @Delete
     suspend fun delete(record: NestingRecord)
 
-    @Query("UPDATE nesting_records SET status = :status WHERE id = :id")
-    suspend fun updateStatus(id: Long, status: String)
+    @Query("UPDATE nesting_records SET hatchedCount = :hatchedCount, status = :status WHERE id = :id")
+    suspend fun updateHatchedCount(id: Long, hatchedCount: Int, status: String)
 }

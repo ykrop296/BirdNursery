@@ -9,12 +9,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,7 +39,128 @@ import com.example.birdnursery.ui.components.GouldianBirdImage
 import com.example.birdnursery.ui.components.OffspringForecast
 import com.example.birdnursery.ui.components.ParentPickerDialog
 import com.example.birdnursery.ui.components.ParentSelectorButton
+import com.example.birdnursery.ui.components.ringColorFor
+import com.example.birdnursery.ui.components.ringColorLabel
 import com.example.birdnursery.ui.components.ringColorOptions
+import com.example.birdnursery.ui.components.ringColorToHex
+import com.example.birdnursery.ui.components.ringPaletteColors
+
+
+@Composable
+private fun RingColorPicker(
+    selectedColor: String,
+    onSelect: (String) -> Unit
+) {
+    var showPalette by remember { mutableStateOf(false) }
+    val isCustom = selectedColor.startsWith("#")
+    val customColor = if (isCustom) ringColorFor(selectedColor) else null
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        ringColorOptions.forEach { (name, color) ->
+            val selected = selectedColor == name
+            FilterChip(
+                selected = selected,
+                onClick = { onSelect(name) },
+                label = { Text(name) },
+                leadingIcon = {
+                    Box(
+                        modifier = Modifier
+                            .size(14.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(color)
+                            .border(1.dp, BrownDark.copy(alpha = 0.4f), RoundedCornerShape(7.dp))
+                    )
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = BrownGold,
+                    selectedLabelColor = Color.White,
+                    containerColor = BeigeLight,
+                    labelColor = BrownDark
+                )
+            )
+        }
+        FilterChip(
+            selected = isCustom,
+            onClick = { showPalette = true },
+            label = { Text("Свой цвет") },
+            leadingIcon = {
+                Box(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(customColor ?: BrownMedium)
+                        .border(1.dp, BrownDark.copy(alpha = 0.4f), RoundedCornerShape(7.dp))
+                )
+            },
+            colors = FilterChipDefaults.filterChipColors(
+                selectedContainerColor = BrownGold,
+                selectedLabelColor = Color.White,
+                containerColor = BeigeLight,
+                labelColor = BrownDark
+            )
+        )
+    }
+
+    if (showPalette) {
+        AlertDialog(
+            onDismissRequest = { showPalette = false },
+            containerColor = BeigeLight,
+            title = {
+                Text(
+                    text = "Выберите цвет кольца",
+                    color = BrownDark,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ringPaletteColors.chunked(5).forEach { rowColors ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            rowColors.forEach { color ->
+                                val hex = ringColorToHex(color)
+                                val selected = selectedColor.equals(hex, ignoreCase = true)
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(color)
+                                        .border(
+                                            width = if (selected) 3.dp else 1.dp,
+                                            color = if (selected) BrownGold else BrownDark.copy(alpha = 0.35f),
+                                            shape = CircleShape
+                                        )
+                                        .clickable {
+                                            onSelect(hex)
+                                            showPalette = false
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (selected) {
+                                        Text(
+                                            text = "✓",
+                                            color = if (color.luminance() < 0.5f) Color.White else BrownDark,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPalette = false }) {
+                    Text("Закрыть", color = BrownGold)
+                }
+            }
+        )
+    }
+}
 
 private val MONTH_OPTIONS = listOf(
     "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
@@ -124,11 +248,6 @@ fun AddBirdScreen(
                         fontWeight = FontWeight.Bold,
                         color = BrownDark,
                         fontSize = 17.sp
-                    )
-                    Text(
-                        "Окрас задаётся генотипом, как в калькуляторе gouldianfinches.eu",
-                        color = BrownMedium,
-                        fontSize = 12.sp
                     )
 
                     GouldianBirdImage(
@@ -270,35 +389,102 @@ fun AddBirdScreen(
 
                     // Ring color
                     Text("Цвет кольца:", color = BrownDark, fontWeight = FontWeight.Medium, fontSize = 14.sp)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ringColorOptions.forEach { (name, color) ->
-                            val selected = uiState.ringColor == name
-                            FilterChip(
-                                selected = selected,
-                                onClick = { viewModel.updateRingColor(name) },
-                                label = { Text(name) },
-                                leadingIcon = {
+                    RingColorPicker(
+                        selectedColor = uiState.ringColor,
+                        onSelect = { viewModel.updateRingColor(it) }
+                    )
+
+                    OutlinedTextField(
+                        value = uiState.ringNote,
+                        onValueChange = { viewModel.updateRingNote(it) },
+                        label = { Text("Заметка к кольцу") },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = formTextFieldColors()
+                    )
+
+                    if (uiState.extraRings.isNotEmpty()) {
+                        Text(
+                            "Дополнительные кольца:",
+                            color = BrownDark,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp
+                        )
+                        uiState.extraRings.forEachIndexed { index, ring ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                val color = ringColorFor(ring.color)
+                                if (color != null) {
                                     Box(
                                         modifier = Modifier
-                                            .size(14.dp)
-                                            .clip(RoundedCornerShape(7.dp))
+                                            .size(16.dp)
+                                            .clip(CircleShape)
                                             .background(color)
-                                            .border(1.dp, BrownDark.copy(alpha = 0.4f), RoundedCornerShape(7.dp))
+                                            .border(1.dp, BrownDark.copy(alpha = 0.4f), CircleShape)
                                     )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = BrownGold,
-                                    selectedLabelColor = Color.White,
-                                    containerColor = BeigeLight,
-                                    labelColor = BrownDark
-                                )
-                            )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = listOf(
+                                            ringColorLabel(ring.color),
+                                            ring.number.ifBlank { "без номера" }
+                                        ).joinToString(" · "),
+                                        color = BrownDark,
+                                        fontSize = 14.sp
+                                    )
+                                    if (ring.note.isNotBlank()) {
+                                        Text(
+                                            text = "Заметка: ${ring.note}",
+                                            color = BrownMedium,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                }
+                                IconButton(onClick = { viewModel.removeExtraRing(index) }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = "Удалить кольцо",
+                                        tint = FeedingHungry
+                                    )
+                                }
+                            }
                         }
+                    }
+
+                    Text(
+                        "Новое дополнительное кольцо:",
+                        color = BrownDark,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 14.sp
+                    )
+                    OutlinedTextField(
+                        value = uiState.newRingNumber,
+                        onValueChange = { viewModel.updateNewRingNumber(it) },
+                        label = { Text("Номер дополнительного кольца") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        colors = formTextFieldColors()
+                    )
+                    RingColorPicker(
+                        selectedColor = uiState.newRingColor,
+                        onSelect = { viewModel.updateNewRingColor(it) }
+                    )
+                    OutlinedTextField(
+                        value = uiState.newRingNote,
+                        onValueChange = { viewModel.updateNewRingNote(it) },
+                        label = { Text("Заметка к дополнительному кольцу") },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = formTextFieldColors()
+                    )
+                    OutlinedButton(
+                        onClick = { viewModel.addExtraRing() },
+                        enabled = uiState.newRingColor.isNotBlank() || uiState.newRingNumber.isNotBlank() || uiState.newRingNote.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = BrownGold)
+                    ) {
+                        Text("➕ Добавить кольцо")
                     }
 
                     // Birth date: month + year only
@@ -341,6 +527,38 @@ fun AddBirdScreen(
                         minLines = 2,
                         colors = formTextFieldColors()
                     )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Птица погибла",
+                            color = BrownDark,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = uiState.isDead,
+                            onCheckedChange = { viewModel.updateIsDead(it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = FeedingHungry
+                            )
+                        )
+                    }
+
+                    if (uiState.isDead) {
+                        OutlinedTextField(
+                            value = uiState.deathDate,
+                            onValueChange = { viewModel.updateDeathDate(it) },
+                            label = { Text("Дата смерти (ДД.ММ.ГГГГ)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            colors = formTextFieldColors()
+                        )
+                    }
                 }
             }
 

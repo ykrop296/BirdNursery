@@ -17,7 +17,8 @@ data class NestingRecord(
     val motherManual: String = "",
     val fatherManual: String = "",
     val date: Long = System.currentTimeMillis(),
-    val eggInNest: Boolean = false,
+    val eggsCount: Int = 0,
+    val hatchedCount: Int = 0,
     val expectedHatchDate: Long? = null,
     val status: String = NestingStatus.PENDING,
     val notes: String = ""

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.birdnursery.BirdNurseryApp
 import com.example.birdnursery.data.model.Bird
 import com.example.birdnursery.data.model.NestingRecord
+import com.example.birdnursery.data.model.NestingStatus
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -38,7 +39,7 @@ class NestingViewModel(application: Application) : AndroidViewModel(application)
         motherManual: String,
         fatherManual: String,
         date: Long,
-        eggInNest: Boolean,
+        eggsCount: Int,
         expectedHatchDate: Long?,
         notes: String
     ) {
@@ -50,7 +51,8 @@ class NestingViewModel(application: Application) : AndroidViewModel(application)
                     motherManual = motherManual,
                     fatherManual = fatherManual,
                     date = date,
-                    eggInNest = eggInNest,
+                    eggsCount = eggsCount,
+                    hatchedCount = 0,
                     expectedHatchDate = expectedHatchDate,
                     notes = notes
                 )
@@ -58,9 +60,10 @@ class NestingViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun updateStatus(id: Long, status: String) {
+    fun updateHatchedCount(id: Long, hatchedCount: Int) {
         viewModelScope.launch {
-            repository.updateNestingStatus(id = id, status = status)
+            val status = if (hatchedCount > 0) NestingStatus.HATCHED else NestingStatus.PENDING
+            repository.updateNestingHatched(id = id, hatchedCount = hatchedCount, status = status)
         }
     }
 

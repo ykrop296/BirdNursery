@@ -35,7 +35,6 @@ fun MainNavigation() {
             entry<Nesting> {
                 NestingScreen(
                     onNavigateBack = { backStack.removeLastOrNull() },
-                    onAddBird = { backStack.add(AddBird) },
                     modifier = Modifier.safeDrawingPadding()
                 )
             }
